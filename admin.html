@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Boss Admin Panel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { padding: 20px; font-family: sans-serif; background: #eee; }
+        .box { background: white; padding: 20px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        input, select { width: 100%; padding: 12px; margin: 5px 0; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 15px; margin-top: 10px; color: white; border: none; cursor: pointer; font-size: 16px; border-radius: 4px; font-weight: bold; }
+        .btn-live { background: #28a745; }
+        .btn-stop { background: #dc3545; }
+        .btn-blue { background: #007bff; }
+        .btn-reset { background: #880000; border: 2px solid #550000; }
+        h3 { margin-top: 0; color: #333; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .input-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+        .input-group { text-align: center; }
+        .input-group label { font-size: 10px; font-weight: bold; display: block; }
+        .input-group input { text-align: center; padding: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="box">
+        <h3>🔴 Live Control</h3>
+        <button class="btn-live" onclick="goLive()">START LIVE (Simulation)</button>
+    </div>
+
+    <div class="box">
+        <h3>🏁 Post Live Result</h3>
+        <label>Time Slot:</label>
+        <select id="timeSlot">
+            <option value="6pm">06:00 PM</option>
+            <option value="7pm">07:00 PM</option>
+            <option value="8pm">08:00 PM</option>
+            <option value="9pm">09:00 PM</option>
+            <option value="10pm">10:00 PM</option>
+            <option value="11pm">11:00 PM</option>
+            <option value="12pm">12:00 PM</option>
+        </select>
+
+        <input type="number" id="real2D" placeholder="Enter 2D (e.g., 68)">
+        <input type="text" id="realSet" placeholder="Enter SET (e.g., 1340.8)">
+        <input type="text" id="realVal" placeholder="Enter VALUE (e.g., 4800)">
+        
+        <button class="btn-stop" onclick="postResult()">STOP LIVE & POST</button>
+    </div>
+
+    <div class="box" style="border: 2px solid red;">
+        <h3 style="color:red;">⚠ New Day Reset</h3>
+        <p style="font-size:12px; color:red;">တစ်နေ့တာ ကုန်ဆုံးသွား၍ နောက်တစ်ရက်အတွက် Main Page ကို ရှင်းထုတ်ချင်မှ နှိပ်ပါ။ (Record စာအုပ်ထဲက data မပျက်ပါ)</p>
+        <button class="btn-reset" onclick="resetDay()">CLEAR TODAY'S VIEW</button>
+    </div>
+
+    <div class="box">
+        <h3>📅 Weekly Record Manager</h3>
+        <label>Select Date (ရက်စွဲရွေးပါ):</label>
+        <input type="date" id="histDate">
+        <div class="input-grid">
+            <div class="input-group"><label>6 PM</label><input type="number" id="p6"></div>
+            <div class="input-group"><label>7 PM</label><input type="number" id="p7"></div>
+            <div class="input-group"><label>8 PM</label><input type="number" id="p8"></div>
+            <div class="input-group"><label>9 PM</label><input type="number" id="p9"></div>
+            <div class="input-group"><label>10 PM</label><input type="number" id="p10"></div>
+            <div class="input-group"><label>11 PM</label><input type="number" id="p11"></div>
+            <div class="input-group"><label>12 PM</label><input type="number" id="p12"></div>
+        </div>
+        <button class="btn-blue" onclick="updateHistory()">Update Record</button>
+    </div>
+
+    <div class="box">
+        <h3>⚙️ Settings</h3>
+        <input type="text" id="bgUrl" placeholder="Wallpaper Image URL">
+        <button class="btn-blue" onclick="changeWallpaper()">Change Wallpaper</button>
+        <br><br>
+        <input type="text" id="notifText" placeholder="Notification Message">
+        <button class="btn-blue" onclick="sendNotif()">Send Notification</button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDmtEVQ3bTb6evyP0tOEH3Zzu9UussJGW4",
+            authDomain: "thomas2d-d2aa5.firebaseapp.com",
+            databaseURL: "https://thomas2d-d2aa5-default-rtdb.firebaseio.com",
+            projectId: "thomas2d-d2aa5",
+            messagingSenderId: "341177547068",
+            appId: "1:341177547068:web:d74b7d3a728dffadbb8639"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function goLive() {
+            db.ref('liveState').update({ status: 'live' });
+            alert("Live Started!");
+        }
+
+        function postResult() {
+            const slot = document.getElementById('timeSlot').value;
+            const twod = document.getElementById('real2D').value;
+            const set = document.getElementById('realSet').value;
+            const val = document.getElementById('realVal').value;
+            
+            if(!twod) return alert("Please enter 2D number!");
+
+            // 1. Stop Live
+            db.ref('liveState').set({
+                status: 'stop', twod: twod, set: set, val: val
+            });
+
+            // 2. Update Today Main Page
+            db.ref('today_history/' + slot).set(twod);
+            
+            // 3. Auto Update Weekly Record
+            const todayDate = new Date().toLocaleDateString('en-GB').split('/').reverse().join('-'); 
+            const dbKey = "t" + slot; 
+            db.ref('weekly_history/' + todayDate).update({
+                [dbKey]: twod
+            });
+            alert("Posted Successfully! Live Stopped.");
+        }
+
+        // 🔥 RESET FUNCTION
+        function resetDay() {
+            if(confirm("Are you sure you want to clear the Main Page? (ဒီနေ့စာမျက်နှာကို ရှင်းမှာ သေချာလား)")) {
+                db.ref('today_history').remove()
+                .then(() => {
+                    alert("Today's View Cleared! (Ready for tomorrow)");
+                })
+                .catch((e) => {
+                    alert("Error: " + e.message);
+                });
+            }
+        }
+
+        function updateHistory() {
+            const rawDate = document.getElementById('histDate').value;
+            if (!rawDate) return alert("Please select a date!");
+            let updateData = {};
+            const p6 = document.getElementById('p6').value; if(p6) updateData.t6pm = p6;
+            const p7 = document.getElementById('p7').value; if(p7) updateData.t7pm = p7;
+            const p8 = document.getElementById('p8').value; if(p8) updateData.t8pm = p8;
+            const p9 = document.getElementById('p9').value; if(p9) updateData.t9pm = p9;
+            const p10 = document.getElementById('p10').value; if(p10) updateData.t10pm = p10;
+            const p11 = document.getElementById('p11').value; if(p11) updateData.t11pm = p11;
+            const p12 = document.getElementById('p12').value; if(p12) updateData.t12pm = p12;
+
+            if(Object.keys(updateData).length === 0) return alert("Enter at least one number!");
+
+            db.ref('weekly_history/' + rawDate).update(updateData, (error) => {
+                if(error) alert("Error!");
+                else alert("Record Saved for " + rawDate);
+            });
+        }
+        function changeWallpaper() { db.ref('settings/wallpaper').set(document.getElementById('bgUrl').value); alert("Done!"); }
+        function sendNotif() { db.ref('settings/notification').set(document.getElementById('notifText').value); alert("Sent!"); }
+    </script>
+</body>
+</html>

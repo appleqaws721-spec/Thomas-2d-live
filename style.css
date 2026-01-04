@@ -1,0 +1,55 @@
+body {
+    background-color: #000000;
+    /* Default Background */
+    background-image: url('https://images.unsplash.com/photo-1634152962476-4b8a00e1915c?w=600&auto=format&fit=crop&q=60'); 
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    color: white;
+    font-family: sans-serif;
+    margin: 0;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+}
+
+/* Glassmorphism Effect for containers */
+.container { width: 100%; max-width: 400px; }
+.live-card, .history-card, .header {
+    backdrop-filter: blur(10px);
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px solid rgba(255, 215, 0, 0.3);
+}
+
+.header {
+    display: flex; justify-content: space-between; align-items: center;
+    color: #FFD700; margin-bottom: 20px; padding: 10px 15px; border-radius: 10px;
+}
+.menu-btn { background: none; border: 1px solid #FFD700; color: #FFD700; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+
+/* LIVE CARD */
+.live-card {
+    border-radius: 15px; padding: 20px; text-align: center;
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.2); margin-bottom: 20px;
+}
+.main-number { font-size: 80px; font-weight: bold; color: #fff; text-shadow: 0 0 10px gold; }
+.side-info .value { color: #FFD700; font-weight: bold; font-size: 18px; }
+
+/* HISTORY LIST */
+.history-card {
+    border-left: 5px solid #FFD700; border-radius: 8px;
+    padding: 15px 20px; margin-bottom: 10px; display: flex; justify-content: space-between;
+}
+.result-num { font-weight: bold; color: #FFD700; font-size: 20px; }
+
+/* MODAL (Weekly History) */
+.modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.9); }
+.modal-content { background-color: #1a1a1a; margin: 15% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 350px; border-radius: 10px; }
+.close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+th, td { border: 1px solid #444; padding: 8px; text-align: center; color: #ddd; }
+th { background-color: #333; color: gold; }
+
+/* NOTIFICATION TOAST */
+.toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #FFD700; color: black; padding: 10px 20px; border-radius: 20px; font-weight: bold; z-index: 200; display: flex; align-items: center; gap: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+.hidden { display: none; }

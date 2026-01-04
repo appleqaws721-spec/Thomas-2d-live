@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D LIVE BOSS</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <style>
+        body {
+            background-color: #000000;
+            background-image: url('https://images.unsplash.com/photo-1634152962476-4b8a00e1915c?w=600&auto=format&fit=crop&q=60'); 
+            background-size: cover; background-position: center; background-attachment: fixed;
+            color: white; font-family: sans-serif; margin: 0; padding: 20px;
+            display: flex; justify-content: center;
+        }
+        .container { width: 100%; max-width: 400px; }
+        
+        /* Glassmorphism */
+        .live-card, .history-card, .header {
+            backdrop-filter: blur(10px); background: rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            color: #FFD700; margin-bottom: 20px; padding: 10px 15px; border-radius: 10px;
+        }
+        .menu-btn { background: none; border: 1px solid #FFD700; color: #FFD700; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+
+        .live-card { border-radius: 15px; padding: 20px; text-align: center; box-shadow: 0 0 20px rgba(255, 215, 0, 0.2); margin-bottom: 20px; }
+        .status-dot { color: #ccc; font-size: 12px; margin-bottom: 10px; }
+        .live-content { display: flex; justify-content: space-between; align-items: center; }
+        .main-number { font-size: 80px; font-weight: bold; color: #fff; text-shadow: 0 0 10px gold; }
+        .side-info .label { color: #888; font-size: 10px; }
+        .side-info .value { color: #FFD700; font-weight: bold; font-size: 18px; }
+
+        .history-card { border-left: 5px solid #FFD700; border-radius: 8px; padding: 15px 20px; margin-bottom: 10px; display: flex; justify-content: space-between; }
+        .result-num { font-weight: bold; color: #FFD700; font-size: 20px; }
+
+        /* Modal Design */
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.9); overflow-y: auto; }
+        .modal-content { background-color: #1a1a1a; margin: 10% auto; padding: 20px; border: 1px solid #888; width: 90%; max-width: 380px; border-radius: 10px; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+
+        /* Record Grid Design */
+        .record-date-header {
+            background: #333; color: #FFD700; padding: 8px; border-radius: 5px;
+            text-align: center; margin-top: 15px; margin-bottom: 10px; font-weight: bold;
+        }
+        .record-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+        }
+        .record-box {
+            background: #222; border: 1px solid #444; border-radius: 5px;
+            padding: 8px 2px; text-align: center; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+        .rec-time { font-size: 10px; color: #888; margin-bottom: 3px; }
+        .rec-val { font-size: 16px; font-weight: bold; color: #fff; }
+
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #FFD700; color: black; padding: 10px 20px; border-radius: 20px; font-weight: bold; z-index: 200; display: flex; align-items: center; gap: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+        .hidden { display: none; }
+    </style>
+</head>
+<body id="mainBody">
+
+    <div id="notificationToast" class="toast hidden">
+        <span id="notifMsg">Message</span>
+        <button onclick="closeNotif()" style="background:none;border:none;cursor:pointer;">✖</button>
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h2>2D LIVE</h2>
+            <button class="menu-btn" onclick="openHistory()">📖 Record</button>
+        </div>
+
+        <div class="live-card">
+            <div class="status-dot">
+                <span id="liveStatusDot">🔴</span> LIVE: <span id="currentDate">--/--/----</span>
+            </div>
+            <div class="live-content">
+                <div class="side-info"><div class="label">SET</div><div class="value" id="setNum">0.00</div></div>
+                <div class="main-number" id="liveNum">--</div>
+                <div class="side-info"><div class="label">VALUE</div><div class="value" id="valNum">0</div></div>
+            </div>
+        </div>
+
+        <div class="history-list">
+            <div class="history-card"><div class="time-label">06:00 PM</div><div class="result-num" id="h_6pm">?</div></div>
+            <div class="history-card"><div class="time-label">07:00 PM</div><div class="result-num" id="h_7pm">?</div></div>
+            <div class="history-card"><div class="time-label">08:00 PM</div><div class="result-num" id="h_8pm">?</div></div>
+            <div class="history-card"><div class="time-label">09:00 PM</div><div class="result-num" id="h_9pm">?</div></div>
+            <div class="history-card"><div class="time-label">10:00 PM</div><div class="result-num" id="h_10pm">?</div></div>
+            <div class="history-card"><div class="time-label">11:00 PM</div><div class="result-num" id="h_11pm">?</div></div>
+            <div class="history-card"><div class="time-label">12:00 PM</div><div class="result-num" id="h_12pm">?</div></div>
+        </div>
+    </div>
+
+    <div id="historyModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeHistory()">&times;</span>
+            <h3 style="color:gold; text-align:center;">Weekly Record</h3>
+            <div id="recordContainer">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // 🔥 KEY
+        const firebaseConfig = {
+            apiKey: "AIzaSyDmtEVQ3bTb6evyP0tOEH3Zzu9UussJGW4",
+            authDomain: "thomas2d-d2aa5.firebaseapp.com",
+            databaseURL: "https://thomas2d-d2aa5-default-rtdb.firebaseio.com",
+            projectId: "thomas2d-d2aa5",
+            messagingSenderId: "341177547068",
+            appId: "1:341177547068:web:d74b7d3a728dffadbb8639"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        const els = {
+            live: document.getElementById('liveNum'),
+            set: document.getElementById('setNum'),
+            val: document.getElementById('valNum'),
+            date: document.getElementById('currentDate'),
+            body: document.getElementById('mainBody'),
+            toast: document.getElementById('notificationToast'),
+            notifMsg: document.getElementById('notifMsg')
+        };
+
+        const today = new Date();
+        els.date.innerText = today.toLocaleDateString('en-GB');
+
+        let simInterval, isLive = false;
+
+        // 1. Live Listener
+        db.ref('liveState').on('value', (snap) => {
+            const data = snap.val();
+            if (data) {
+                if (data.status === 'live') {
+                    if (!isLive) { isLive = true; startSimulation(); }
+                } else {
+                    isLive = false; stopSimulation();
+                    els.live.innerText = data.twod;
+                    els.set.innerText = data.set;
+                    els.val.innerText = data.val;
+                }
+            }
+        });
+
+        function startSimulation() {
+            updateRandom();
+            if(simInterval) clearInterval(simInterval);
+            simInterval = setInterval(updateRandom, 8000); 
+        }
+        function stopSimulation() { if(simInterval) clearInterval(simInterval); }
+
+        function updateRandom() {
+            let r2d = Math.floor(Math.random() * 100);
+            let r2dStr = r2d < 10 ? '0' + r2d : r2d;
+            let rSet = (Math.random() * (9000) + 1000).toFixed(2);
+            let rVal = Math.floor(Math.random() * 89999) + 10000;
+            els.live.innerText = r2dStr; els.set.innerText = rSet; els.val.innerText = rVal;
+        }
+
+        // 2. Today History (Show ? if empty)
+        db.ref('today_history').on('value', (snap) => {
+            const data = snap.val() || {}; // Handle null
+            ['6pm','7pm','8pm','9pm','10pm','11pm','12pm'].forEach(t => {
+                const el = document.getElementById('h_'+t);
+                if(el) {
+                    // Data ရှိရင် ပြမယ်၊ မရှိရင် ? ပြမယ်
+                    el.innerText = data[t] ? data[t] : '?';
+                }
+            });
+        });
+
+        // 3. Settings
+        db.ref('settings').on('value', (snap) => {
+            const data = snap.val();
+            if(data) {
+                if(data.wallpaper) els.body.style.backgroundImage = `url('${data.wallpaper}')`;
+                if(data.notification) {
+                    els.notifMsg.innerText = data.notification;
+                    els.toast.classList.remove('hidden');
+                }
+            }
+        });
+        function closeNotif() { els.toast.classList.add('hidden'); }
+
+        // 4. Record Logic
+        function openHistory() {
+            document.getElementById('historyModal').style.display = "block";
+            loadWeeklyData();
+        }
+        function closeHistory() { document.getElementById('historyModal').style.display = "none"; }
+
+        function loadWeeklyData() {
+            const container = document.getElementById('recordContainer');
+            container.innerHTML = "<p style='text-align:center;color:#666;'>Loading...</p>";
+
+            db.ref('weekly_history').limitToLast(10).once('value', (snap) => {
+                container.innerHTML = ""; 
+                let dataList = [];
+                snap.forEach(child => { dataList.push({ key: child.key, val: child.val() }); });
+                dataList.reverse(); 
+
+                dataList.forEach(item => {
+                    const rawDate = item.key; 
+                    const d = item.val;
+                    const dateParts = rawDate.split('-'); 
+                    const showDate = `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`; 
+
+                    const dateHeader = document.createElement('div');
+                    dateHeader.className = 'record-date-header';
+                    dateHeader.innerText = showDate;
+                    container.appendChild(dateHeader);
+
+                    const grid = document.createElement('div');
+                    grid.className = 'record-grid';
+
+                    const times = [
+                        {k: 't6pm', l: '6 PM'},
+                        {k: 't7pm', l: '7 PM'},
+                        {k: 't8pm', l: '8 PM'},
+                        {k: 't9pm', l: '9 PM'},
+                        {k: 't10pm', l: '10 PM'},
+                        {k: 't11pm', l: '11 PM'},
+                        {k: 't12pm', l: '12 PM'}
+                    ];
+
+                    times.forEach(t => {
+                        const box = document.createElement('div');
+                        box.className = 'record-box';
+                        const num = d[t.k] ? d[t.k] : "-";
+                        box.innerHTML = `<span class="rec-time">${t.l}</span><span class="rec-val" style="color:${num=='-'?'#666':'#FFD700'}">${num}</span>`;
+                        grid.appendChild(box);
+                    });
+                    container.appendChild(grid);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
